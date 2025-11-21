@@ -1,0 +1,57 @@
+version: '3.8'
+
+services:
+    # 1. Serviço do Banco de Dados MySQL
+    db:
+        image: mysql:8.0
+        container_name: laravel_db
+        restart: unless-stopped
+        environment:
+            MYSQL_DATABASE: laravel_db
+            MYSQL_ROOT_PASSWORD: root_password
+            MYSQL_PASSWORD: db_password
+            MYSQL_USER: db_user
+        ports:
+            - "3306:3306"
+        volumes:
+            - dbdata:/var/lib/mysql
+
+    # 2. Serviço do Contêiner da Aplicação (PHP-FPM)
+    app:
+        build:
+            context: .
+            dockerfile: Dockerfile
+        container_name: laravel_app
+        restart: unless-stopped
+        # 🟢 ATUALIZAÇÃO: Define 'src' como o diretório de trabalho
+        working_dir: /var/www/src 
+        volumes:
+            # Mantém o mapeamento da raiz do projeto local para /var/www
+            - ./:/var/www 
+        depends_on:
+            - db
+        environment:
+            DB_CONNECTION: mysql
+            DB_HOST: db
+            DB_PORT: 3306
+            DB_DATABASE: laravel_db
+            DB_USERNAME: db_user
+            DB_PASSWORD: db_password
+
+    # 3. Serviço do Servidor Web (Nginx)
+    nginx:
+        image: nginx:stable-alpine
+        container_name: laravel_nginx
+        restart: unless-stopped
+        ports:
+            - "8000:80"
+        volumes:
+            - ./:/var/www
+            # O Nginx lê a configuração, que será atualizada
+            - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf
+        depends_on:
+            - app
+
+# Volumes para persistência de dados
+volumes:
+    dbdata:
